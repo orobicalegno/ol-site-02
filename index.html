@@ -2,24 +2,27 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#1764d8">
-<title>OL SITE 0.4 — Orobica Legno</title>
+<title>OL SITE 0.6 — Orobica Legno</title>
 <style>
 :root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#14263a;background:#edf2f7}*{box-sizing:border-box}body{margin:0}.app{max-width:560px;min-height:100dvh;margin:auto;background:#fff;display:flex;flex-direction:column}header{padding:18px 20px;display:flex;gap:12px;align-items:center;border-bottom:1px solid #e6eaf0}.logo{height:46px;width:46px;background:#1764d8;border-radius:13px;color:white;display:grid;place-items:center;font-size:26px}header b{font-size:23px}header small{display:block;color:#697b8e;font-size:12px}.tag{margin-left:auto;background:#eef2f6;border-radius:20px;padding:5px 9px;color:#586b7c;font-size:12px}main{padding:20px;flex:1;display:flex;flex-direction:column;gap:15px}.notice{font-size:13px;color:#5a6d80;background:#f3f7fc;border-radius:11px;padding:12px;line-height:1.5}.status{text-align:center;font-size:23px;font-weight:700;margin-top:8px}.hint{text-align:center;color:#60758a;line-height:1.5}.mic{width:152px;height:152px;align-self:center;border:0;border-radius:50%;background:#1764d8;color:white;font-size:56px;box-shadow:0 12px 26px #1764d844;cursor:pointer;touch-action:manipulation}.mic:disabled{opacity:.6}.mic.recording{background:#d94848;box-shadow:0 0 0 12px #d9484820}.secondary,.primary{padding:14px;border-radius:12px;font-weight:650;font-size:16px;width:100%;cursor:pointer}.secondary{border:1px solid #cbd6e3;background:white;color:#1b3c5b}.primary{border:0;background:#1764d8;color:white}.panel{background:#f4f7fb;padding:16px;border-radius:14px;line-height:1.5;overflow-wrap:anywhere}.panel h3{margin:0 0 8px;font-size:15px}.panel p{margin:0;white-space:pre-wrap}.hidden{display:none!important}.bottom{margin-top:auto;color:#8291a2;text-align:center;padding:12px 16px 22px;font-size:12px}textarea,input{width:100%;border:1px solid #bdcad9;border-radius:12px;padding:12px;font:16px system-ui}textarea{min-height:94px;resize:vertical}.tiny{font-size:13px;color:#627488}.bad{color:#ac3c2b;font-weight:650}.good{color:#16815a;font-weight:650}.stack{display:flex;flex-direction:column;gap:9px}button:disabled{opacity:.55;cursor:wait}label{display:block;margin-bottom:6px}
 </style>
 </head>
-<body><div class="app"><header><div class="logo">⌂</div><div><b>OL SITE</b><small>OROBICA LEGNO · 0.4</small></div><span class="tag">TEST AI</span></header>
+<body><div class="app"><header><div class="logo">⌂</div><div><b>OL SITE</b><small>OROBICA LEGNO · 0.6</small></div><span class="tag">TEST AI</span></header>
 <main>
 <div class="notice">Collaudo con AI: l'audio e il testo vengono elaborati tramite Cloudflare e OpenAI. Il rapportino non viene salvato o inviato al gestionale. Evita dati personali non necessari.</div>
 <div id="pinPanel" class="panel"><label for="pin"><strong>Codice di accesso</strong></label><input id="pin" type="password" autocomplete="off" placeholder="Inserisci il PIN OL SITE"><div class="tiny" style="margin-top:7px">Il PIN resta in questa pagina finché è aperta; non viene salvato nel browser.</div></div>
 <div class="status" id="status">Ciao Dario!</div><div class="hint" id="hint">Inserisci il PIN e premi il pulsante blu per raccontare la giornata.</div>
-<button class="mic" id="mic" aria-label="Inizia registrazione">🎙</button>
+<button class="mic" id="liveMic" aria-label="Avvia conversazione continua">🎙</button>
+<div class="hint" id="liveHint">Modalità 0.6: tocca una volta per parlare liberamente, di nuovo per terminare.</div>
+<div class="panel hidden" id="liveLog"><h3>Conversazione in tempo reale</h3><p id="liveText"></p></div>
+<button class="secondary" id="mic" aria-label="Inizia registrazione">🎙 Modalità classica 0.5: registra un messaggio</button>
 <div class="panel hidden" id="heard"><h3>Trascrizione</h3><p id="transcript"></p></div>
 <div class="panel hidden" id="reply"><h3>OL SITE risponde</h3><p id="replyText"></p></div>
 <div class="stack"><label for="words" class="tiny">In alternativa, scrivi oppure usa il microfono della tastiera Android.</label><textarea id="words" placeholder="Oggi io, Mario e Giorgio abbiamo..."></textarea><button class="secondary" id="useText">Invia il testo a OL SITE</button></div>
 <button class="primary hidden" id="confirm">Confermo il riepilogo (se completo)</button>
 <button class="secondary hidden" id="restart">Nuovo rapportino</button>
 <div id="error" class="bad hidden" role="alert"></div>
-</main><div class="bottom">OL SITE 0.4 · Collaudo vocale · Nessun archivio collegato</div></div>
+</main><div class="bottom">OL SITE 0.6 · Voce continua + modalità classica · Nessun archivio collegato</div></div>
 <script>
 'use strict';
 const API='https://ol-site-api.orobicalegno.workers.dev';
@@ -79,9 +82,60 @@ function getPin(){const p=$('pin').value.trim();if(!p){error('Inserisci prima il
 async function post(path,body,isForm=false){const pin=getPin();if(!pin)throw new Error('PIN mancante');const headers={'X-OL-Site-Pin':pin};if(!isForm)headers['Content-Type']='application/json';let response;try{response=await fetch(API+path,{method:'POST',headers,body:isForm?body:JSON.stringify(body),cache:'no-store'})}catch(e){throw new Error('Connessione non riuscita. Controlla Internet e riprova.')}let data={};try{data=await response.json()}catch(e){}if(!response.ok){if(response.status===401)throw new Error('PIN errato. Controlla il codice e riprova.');throw new Error(data.error||'Errore del servizio ('+response.status+').')}return data}
 async function sendText(t){if(busy)return;const text=t.trim();if(!text)return;error('');setBusy(true);show('confirm',false);show('restart',false);status('Sto preparando la risposta…','Analizzo il racconto e verifico eventuali dati mancanti.');$('words').value='';show('heard');$('transcript').textContent=text;const candidate=[...messages,{role:'user',content:text}];try{const data=await post('/chat',{messages:candidate});messages=[...candidate,{role:'assistant',content:data.reply||''}];show('reply');$('replyText').textContent=data.reply||'Non ho ricevuto una risposta.';status('OL SITE ha risposto','Puoi rispondere con il microfono oppure scrivere una correzione.');if(!finalized)show('confirm',true);speak(data.reply||'')}catch(e){error(e.message);status('Invio non riuscito','Riprova: il testo non è stato aggiunto alla conversazione.');$('words').value=text}finally{setBusy(false)}}
 function audioType(){const types=['audio/webm;codecs=opus','audio/webm','audio/mp4'];return types.find(t=>MediaRecorder.isTypeSupported(t))||''}
-async function startRecording(){if(!getPin())return;if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){error('Questo browser non supporta la registrazione. Usa il campo di testo oppure Chrome aggiornato.');return}error('');try{stream=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];const type=audioType();recorder=new MediaRecorder(stream,type?{mimeType:type}:undefined);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onerror=()=>{error('Problema durante la registrazione. Riprova.');stopRecording()};recorder.onstop=uploadRecording;recorder.start();recording=true;$('mic').classList.add('recording');$('mic').textContent='■';$('mic').setAttribute('aria-label','Termina registrazione');status('Ti sto ascoltando…','Parla normalmente. Tocca il pulsante rosso per terminare.')}catch(e){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}error('Microfono non disponibile ('+(e.name||'errore')+'). Controlla i permessi di Chrome.')}}
-function stopRecording(){if(!recording)return;recording=false;$('mic').classList.remove('recording');$('mic').textContent='🎙';$('mic').setAttribute('aria-label','Inizia registrazione');if(recorder&&recorder.state!=='inactive')recorder.stop();status('Registrazione terminata','Sto preparando la trascrizione…')}
+async function startRecording(){if(!getPin())return;if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){error('Questo browser non supporta la registrazione. Usa il campo di testo oppure Chrome aggiornato.');return}error('');try{stream=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];const type=audioType();recorder=new MediaRecorder(stream,type?{mimeType:type}:undefined);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onerror=()=>{error('Problema durante la registrazione. Riprova.');stopRecording()};recorder.onstop=uploadRecording;recorder.start();recording=true;$('mic').classList.add('recording');$('mic').textContent='■ Termina registrazione';$('mic').setAttribute('aria-label','Termina registrazione');status('Ti sto ascoltando…','Parla normalmente. Tocca il pulsante rosso per terminare.')}catch(e){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}error('Microfono non disponibile ('+(e.name||'errore')+'). Controlla i permessi di Chrome.')}}
+function stopRecording(){if(!recording)return;recording=false;$('mic').classList.remove('recording');$('mic').textContent='🎙 Modalità classica 0.5: registra un messaggio';$('mic').setAttribute('aria-label','Inizia registrazione');if(recorder&&recorder.state!=='inactive')recorder.stop();status('Registrazione terminata','Sto preparando la trascrizione…')}
 async function uploadRecording(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}if(!chunks.length){error('Nessun audio registrato. Riprova.');return}const mime=recorder?.mimeType||'audio/webm';const extension=mime.includes('mp4')?'m4a':'webm';const blob=new Blob(chunks,{type:mime});chunks=[];if(blob.size>12000000){error('Registrazione troppo lunga (massimo 12 MB). Prova a dividerla in due parti.');return}setBusy(true);status('Trascrivo la voce…','Attendi qualche secondo.');try{const form=new FormData();form.append('audio',blob,'registrazione.'+extension);const data=await post('/transcribe',form,true);if(!data.text?.trim())throw new Error('Non sono riuscita a riconoscere parole. Riprova.');setBusy(false);await sendText(data.text)}catch(e){error(e.message);status('Trascrizione non riuscita','Puoi riprovare o scrivere nel campo di testo.')}finally{setBusy(false)}}
+
+// OL SITE 0.6: connessione vocale WebRTC. La modalità classica resta indipendente.
+let livePc=null, liveStream=null, liveChannel=null, liveAudio=null, liveStarting=false;
+function liveLine(t){show('liveLog');const el=$('liveText');el.textContent=(el.textContent+'\n'+t).trim().slice(-8000)}
+function liveUi(active){$('liveMic').classList.toggle('recording',active);$('liveMic').textContent=active?'■':'🎙';$('liveMic').setAttribute('aria-label',active?'Termina conversazione':'Avvia conversazione continua');$('liveHint').textContent=active?'Conversazione attiva: parla normalmente. Tocca il pulsante rosso per terminare.':'Modalità 0.6: tocca una volta per parlare liberamente, di nuovo per terminare.'}
+function stopLive(){
+  try{liveChannel?.close()}catch(e){}
+  try{livePc?.close()}catch(e){}
+  try{liveStream?.getTracks().forEach(t=>t.stop())}catch(e){}
+  if(liveAudio){liveAudio.pause();liveAudio.srcObject=null;liveAudio.remove();}
+  liveChannel=null;livePc=null;liveStream=null;liveAudio=null;liveStarting=false;
+  liveUi(false);status('Conversazione terminata','Puoi avviarne un’altra oppure usare la modalità classica.');
+}
+async function startLive(){
+  const pin=getPin();if(!pin)return;
+  if(liveStarting||livePc)return;
+  if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia){error('WebRTC non disponibile: usa Chrome aggiornato o la modalità classica.');return}
+  liveStarting=true;error('');$('liveMic').disabled=true;
+  status('Collegamento in corso…','Autorizza il microfono, se richiesto.');
+  try{
+    // Evita che l'audio della modalità 0.5 si sovrapponga alla conversazione.
+    if(richiestaVoce)richiestaVoce.abort();
+    if(audioVoce)audioVoce.pause();
+    liveStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+    const pc=new RTCPeerConnection();livePc=pc;
+    liveAudio=document.createElement('audio');liveAudio.autoplay=true;liveAudio.playsInline=true;liveAudio.style.display='none';document.body.appendChild(liveAudio);
+    pc.ontrack=e=>{liveAudio.srcObject=e.streams[0];liveAudio.play().catch(()=>{})};
+    pc.onconnectionstatechange=()=>{if(['failed','closed','disconnected'].includes(pc.connectionState)&&livePc===pc){error('Connessione vocale interrotta. Puoi riprovare.');stopLive()}};
+    for(const track of liveStream.getTracks())pc.addTrack(track,liveStream);
+    liveChannel=pc.createDataChannel('oai-events');
+    liveChannel.onmessage=e=>{
+      try{const ev=JSON.parse(e.data);
+        if(ev.type==='conversation.item.input_audio_transcription.completed'&&ev.transcript)liveLine('Dario: '+ev.transcript);
+        if(ev.type==='response.output_audio_transcript.done'&&ev.transcript)liveLine('OL SITE: '+ev.transcript);
+        if(ev.type==='response.output_text.done'&&ev.text)liveLine('OL SITE: '+ev.text);
+        if(ev.type==='error')error('Servizio vocale: '+(ev.error?.message||'errore sconosciuto'));
+      }catch(err){}
+    };
+    const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+    const response=await fetch(API+'/realtime',{
+      method:'POST',headers:{'Content-Type':'application/sdp','X-OL-Site-Pin':pin},body:offer.sdp,cache:'no-store'
+    });
+    if(!response.ok){let msg='Connessione non riuscita ('+response.status+')';try{const d=await response.json();msg=d.error||msg}catch(e){}throw new Error(msg)}
+    const answer=await response.text();await pc.setRemoteDescription({type:'answer',sdp:answer});
+    liveUi(true);status('Ti ascolto, Dario','Parla normalmente: OL SITE risponderà a voce.');
+    liveLine('Conversazione avviata. Il rapportino non viene salvato automaticamente.');
+  }catch(e){stopLive();error(e.message||'Errore di connessione.');status('Collegamento non riuscito','La modalità classica 0.5 resta disponibile.');}
+  finally{liveStarting=false;$('liveMic').disabled=false}
+}
+$('liveMic').onclick=()=>{if(livePc){stopLive()}else{startLive()}};
+
 $('mic').onclick=()=>{if(busy)return;if(recording)stopRecording();else startRecording()};
 $('useText').onclick=()=>sendText($('words').value);
 $('confirm').onclick=()=>{if(busy||!messages.length)return;show('confirm',false);sendText('Confermo esplicitamente il riepilogo appena proposto. Se i dati sono completi, prepara ora il rapportino finale in testo. Se mancano dati, chiedimi soltanto ciò che serve.')};
