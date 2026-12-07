@@ -143,6 +143,7 @@ async function startLive(){
     };
     liveChannel.onmessage=e=>{
       try{const ev=JSON.parse(e.data);
+       if(ev.type==='session.created')startGreeting();
         if(ev.type==='session.updated')startGreeting();
         if(ev.type==='conversation.item.input_audio_transcription.completed'&&ev.transcript)liveLine('Dario: '+ev.transcript);
         if(ev.type==='response.output_audio_transcript.done'&&ev.transcript)liveLine('OL SITE: '+ev.transcript);
