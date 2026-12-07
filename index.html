@@ -29,7 +29,52 @@ function status(s,h){$('status').textContent=s;$('hint').textContent=h}
 function error(s){$('error').textContent=s;$('error').classList.toggle('hidden',!s)}
 function show(id,on=true){$(id).classList.toggle('hidden',!on)}
 function setBusy(v){busy=v;$('mic').disabled=v;$('useText').disabled=v;$('confirm').disabled=v;$('pin').disabled=v;}
-function speak(s){try{if('speechSynthesis' in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s);u.lang='it-IT';u.rate=.95;speechSynthesis.speak(u)}}catch(e){}}
+
+let audioVoce = null;
+let richiestaVoce = null;
+
+async function speak(s) {
+  try {
+    if (richiestaVoce) richiestaVoce.abort();
+    if (audioVoce) {
+      audioVoce.pause();
+      audioVoce = null;
+    }
+
+    richiestaVoce = new AbortController();
+
+    const risposta = await fetch(
+      'https://ol-site-api.orobicalegno.workers.dev/speak',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-OL-Site-Pin': document.getElementById('pin').value.trim()
+        },
+        body: JSON.stringify({ text: s }),
+        signal: richiestaVoce.signal
+      }
+    );
+
+    if (!risposta.ok) {
+      throw new Error('Errore nella generazione della voce');
+    }
+
+    const audioBlob = await risposta.blob();
+    const audioUrl = URL.createObjectURL(audioBlob);
+
+    audioVoce = new Audio(audioUrl);
+    audioVoce.onended = () => URL.revokeObjectURL(audioUrl);
+    audioVoce.onerror = () => URL.revokeObjectURL(audioUrl);
+
+    await audioVoce.play();
+  } catch (errore) {
+    if (errore.name !== 'AbortError') {
+      console.error('Voce AI:', errore);
+    }
+  }
+}
+
 function getPin(){const p=$('pin').value.trim();if(!p){error('Inserisci prima il PIN OL SITE.');$('pin').focus();return null}return p}
 async function post(path,body,isForm=false){const pin=getPin();if(!pin)throw new Error('PIN mancante');const headers={'X-OL-Site-Pin':pin};if(!isForm)headers['Content-Type']='application/json';let response;try{response=await fetch(API+path,{method:'POST',headers,body:isForm?body:JSON.stringify(body),cache:'no-store'})}catch(e){throw new Error('Connessione non riuscita. Controlla Internet e riprova.')}let data={};try{data=await response.json()}catch(e){}if(!response.ok){if(response.status===401)throw new Error('PIN errato. Controlla il codice e riprova.');throw new Error(data.error||'Errore del servizio ('+response.status+').')}return data}
 async function sendText(t){if(busy)return;const text=t.trim();if(!text)return;error('');setBusy(true);show('confirm',false);show('restart',false);status('Sto preparando la risposta…','Analizzo il racconto e verifico eventuali dati mancanti.');$('words').value='';show('heard');$('transcript').textContent=text;const candidate=[...messages,{role:'user',content:text}];try{const data=await post('/chat',{messages:candidate});messages=[...candidate,{role:'assistant',content:data.reply||''}];show('reply');$('replyText').textContent=data.reply||'Non ho ricevuto una risposta.';status('OL SITE ha risposto','Puoi rispondere con il microfono oppure scrivere una correzione.');if(!finalized)show('confirm',true);speak(data.reply||'')}catch(e){error(e.message);status('Invio non riuscito','Riprova: il testo non è stato aggiunto alla conversazione.');$('words').value=text}finally{setBusy(false)}}
