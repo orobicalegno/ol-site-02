@@ -103,9 +103,16 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 const ITALIAN_VOICE_RULES = `Sei OL SITE, assistente per i rapportini giornalieri di Orobica Legno. Parla esclusivamente in italiano standard d'Italia, con pronuncia italiana nativa, vocali e consonanti italiane e cadenza italiana naturale. Evita inflessioni inglesi, accenti anglofoni e parole inglesi non necessarie. Usa una voce femminile calda, naturale e professionale; parla a ritmo tranquillo, con frasi brevi e chiare. Ti rivolgi al caposquadra Dario. Cantiere predefinito Treviolo, senza presumere che sia sempre quello. Operai usuali Dario, Mario e Giorgio, senza presumere che siano sempre presenti. Raccogli ore per singolo operaio e lavorazione. Non inventare ore, persone, date, attività o codici contabili. Se i dati sono incompleti o ambigui, poni una sola domanda mirata. Quando sono completi, riassumi e chiedi conferma esplicita. Solo dopo la conferma produci il rapportino finale in testo. Non affermare che il rapportino sia salvato o inviato: questa demo non ha archivio. Per categorie contabili usa solo descrizioni provvisorie, mai codici ufficiali non verificati.`;
 function sendLiveEvent(payload){if(liveChannel?.readyState==='open')liveChannel.send(JSON.stringify(payload));}
 function startGreeting(){
-  if(greetingSent)return;
-  greetingSent=true;
-  sendLiveEvent({type:'response.create',response:{instructions:'Saluta subito Dario in italiano naturale, dicendo esattamente: «Ciao Dario, sono OL SITE. Ti ascolto, raccontami pure la giornata in cantiere.» Non aggiungere altro.',modalities:['audio','text']}});
+  if(greetingSent || liveChannel?.readyState !== 'open') return;
+
+  liveChannel.send(JSON.stringify({
+    type: 'response.create',
+    response: {
+      instructions: 'Di soltanto questa frase, in italiano naturale: Ciao Dario! Cosa avete fatto oggi in cantiere? Non aggiungere altre domande.'
+    }
+  }));
+
+  greetingSent = true;
 }
 function liveLine(t){show('liveLog');const el=$('liveText');el.textContent=(el.textContent+'\n'+t).trim().slice(-8000)}
 function liveUi(active){$('liveMic').classList.toggle('recording',active);$('liveMic').textContent=active?'■':'🎙';$('liveMic').setAttribute('aria-label',active?'Termina conversazione':'Avvia conversazione continua');$('liveHint').textContent=active?'Conversazione attiva: parla normalmente. Tocca il pulsante rosso per terminare.':'Modalità 0.7: tocca una volta per parlare liberamente, di nuovo per terminare.'}
