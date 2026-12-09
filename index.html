@@ -10,7 +10,11 @@
 <body><div class="app"><header><div class="logo">⌂</div><div><b>OL SITE</b><small>OROBICA LEGNO · 0.7</small></div><span class="tag">TEST AI</span></header>
 <main>
 <div class="notice">Collaudo con AI: l'audio e il testo vengono elaborati tramite Cloudflare e OpenAI. Il rapportino non viene salvato o inviato al gestionale. Evita dati personali non necessari.</div>
-<div id="pinPanel" class="panel"><label for="pin"><strong>Codice di accesso</strong></label><input id="pin" type="password" autocomplete="off" placeholder="Inserisci il PIN OL SITE"><div class="tiny" style="margin-top:7px">Il PIN resta in questa pagina finché è aperta; non viene salvato nel browser.</div></div>
+<div id="pinPanel" class="panel">
+  <label for="pin"><strong>Codice di accesso</strong></label>
+  <input id="pin" type="password" autocomplete="off" placeholder="Inserisci il PIN OL SITE">
+  <div class="tiny" style="margin-top:7px">Il PIN verrà ricordato su questo dispositivo dopo il primo accesso.</div>
+</div>
 <div class="status" id="status">Ciao Dario!</div><div class="hint" id="hint">Inserisci il PIN e premi il pulsante blu per raccontare la giornata.</div>
 <button class="mic" id="liveMic" aria-label="Avvia conversazione continua">🎙</button>
 <div class="hint" id="liveHint">Modalità 0.7: tocca una volta per parlare liberamente, di nuovo per terminare.</div>
@@ -78,7 +82,24 @@ async function speak(s) {
   }
 }
 
-function getPin(){const p=$('pin').value.trim();if(!p){error('Inserisci prima il PIN OL SITE.');$('pin').focus();return null}return p}
+function getPin(){
+  const inserito = $('pin').value.trim();
+  const salvato = localStorage.getItem('ol_site_pin');
+
+  const p = inserito || salvato;
+
+  if(!p){
+    error('Inserisci il PIN OL SITE al primo accesso.');
+    $('pin').focus();
+    return null;
+  }
+
+  if(inserito){
+    localStorage.setItem('ol_site_pin', inserito);
+  }
+
+  return p;
+}
 async function post(path,body,isForm=false){const pin=getPin();if(!pin)throw new Error('PIN mancante');const headers={'X-OL-Site-Pin':pin};if(!isForm)headers['Content-Type']='application/json';let response;try{response=await fetch(API+path,{method:'POST',headers,body:isForm?body:JSON.stringify(body),cache:'no-store'})}catch(e){throw new Error('Connessione non riuscita. Controlla Internet e riprova.')}let data={};try{data=await response.json()}catch(e){}if(!response.ok){if(response.status===401)throw new Error('PIN errato. Controlla il codice e riprova.');throw new Error(data.error||'Errore del servizio ('+response.status+').')}return data}
 async function sendText(t){if(busy)return;const text=t.trim();if(!text)return;error('');setBusy(true);show('confirm',false);show('restart',false);status('Sto preparando la risposta…','Analizzo il racconto e verifico eventuali dati mancanti.');$('words').value='';show('heard');$('transcript').textContent=text;const candidate=[...messages,{role:'user',content:text}];try{const data=await post('/chat',{messages:candidate});messages=[...candidate,{role:'assistant',content:data.reply||''}];show('reply');$('replyText').textContent=data.reply||'Non ho ricevuto una risposta.';status('OL SITE ha risposto','Puoi rispondere con il microfono oppure scrivere una correzione.');if(!finalized)show('confirm',true);speak(data.reply||'')}catch(e){error(e.message);status('Invio non riuscito','Riprova: il testo non è stato aggiunto alla conversazione.');$('words').value=text}finally{setBusy(false)}}
 function audioType(){const types=['audio/webm;codecs=opus','audio/webm','audio/mp4'];return types.find(t=>MediaRecorder.isTypeSupported(t))||''}
