@@ -32,6 +32,11 @@
 <script>
 'use strict';
 const API='https://ol-site-api.orobicalegno.workers.dev';
+  // Collegamento Supabase OL SITE
+const supabaseClient = window.supabase.createClient(
+  window.OL_SITE_SUPABASE.url,
+  window.OL_SITE_SUPABASE.publishableKey
+);
 const $=id=>document.getElementById(id);
 let recorder=null,stream=null,chunks=[],recording=false,busy=false,messages=[],finalized=false;
 function status(s,h){$('status').textContent=s;$('hint').textContent=h}
