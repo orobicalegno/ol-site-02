@@ -599,9 +599,12 @@ function login() {
 
   // Solo prototipo: nessuna autenticazione reale.
   $("pin").value = "";
-  hide("loginCard");
+hide("loginCard");
   show("app");
-}
+  renderRecordings().catch(() => {
+    $("recordings").textContent =
+      "Errore nel caricamento delle registrazioni.";
+  });
 
 function logout() {
   if (recorder && recorder.state === "recording") {
