@@ -1,0 +1,11 @@
+{
+  "name": "OL SITE Cantiere",
+  "short_name": "OL SITE",
+  "description": "Rapportini vocali di cantiere - Orobica Legno",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#166534",
+  "lang": "it-IT"
+}
